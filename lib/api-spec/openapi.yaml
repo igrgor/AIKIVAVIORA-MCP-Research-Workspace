@@ -3,20 +3,22 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AIKIVAVIORA MCP Research Workspace API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: chat
+    description: Chat and research operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
+      description: Returns server health and provider availability
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /chat:
+    post:
+      operationId: sendChatMessage
+      tags: [chat]
+      summary: Send a research query
+      description: Process a user query through the agent router, MCP servers, and model router
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatInput"
+      responses:
+        "200":
+          description: Research response with logs and chart data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +59,215 @@ components:
       properties:
         status:
           type: string
+        providers:
+          type: object
+          properties:
+            activeProvider:
+              type: ["string", "null"]
+            availableProviders:
+              type: array
+              items:
+                type: string
+        mcpServers:
+          type: object
+          properties:
+            tavily:
+              type: object
+              properties:
+                configured:
+                  type: boolean
+                endpoint:
+                  type: string
+            coingecko:
+              type: object
+              properties:
+                configured:
+                  type: boolean
+                endpoint:
+                  type: string
       required:
         - status
 
+    ChatInput:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryMessage"
+        mode:
+          type: string
+          enum: [chat, analytics, research, report]
+          default: chat
+
+    HistoryMessage:
+      type: object
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+
+    ChatResponse:
+      type: object
+      required:
+        - answerMarkdown
+        - logs
+        - warnings
+        - modelInfo
+      properties:
+        answerMarkdown:
+          type: string
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+        chartData:
+          $ref: "#/components/schemas/ChartData"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Source"
+        warnings:
+          type: array
+          items:
+            type: string
+        modelInfo:
+          $ref: "#/components/schemas/ModelInfo"
+
+    LogEntry:
+      type: object
+      required:
+        - id
+        - timestamp
+        - phase
+        - status
+        - messageRu
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: string
+        phase:
+          type: string
+          enum: [planning, mcp_call, mcp_response, model_call, chart_update, export, error, done]
+        mcpServer:
+          type: ["string", "null"]
+        toolName:
+          type: ["string", "null"]
+        request:
+          type: ["object", "string", "null"]
+        response:
+          type: ["object", "string", "null"]
+        durationMs:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [pending, success, error, skipped]
+        messageRu:
+          type: string
+
+    ChartData:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [price_history, top_coins, coin_comparison, market_summary]
+        title:
+          type: string
+        priceHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePoint"
+        topCoins:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoinInfo"
+        comparisonCoins:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoinInfo"
+
+    PricePoint:
+      type: object
+      required:
+        - time
+        - price
+      properties:
+        time:
+          type: string
+        price:
+          type: number
+
+    CoinInfo:
+      type: object
+      required:
+        - id
+        - name
+        - symbol
+        - currentPrice
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        currentPrice:
+          type: number
+        marketCap:
+          type: ["number", "null"]
+        priceChangePercent24h:
+          type: ["number", "null"]
+        volume24h:
+          type: ["number", "null"]
+        rank:
+          type: ["number", "null"]
+        image:
+          type: ["string", "null"]
+
+    Source:
+      type: object
+      required:
+        - title
+        - url
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+        snippet:
+          type: ["string", "null"]
+
+    ModelInfo:
+      type: object
+      required:
+        - usedProvider
+        - usedModel
+      properties:
+        usedProvider:
+          type: string
+        usedModel:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string

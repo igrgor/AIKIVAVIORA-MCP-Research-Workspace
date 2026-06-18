@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AIKIVAVIORA MCP Research Workspace"
+version = "1.0.0"
+id = "artifacts/aikivaviora"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22203
+
+[services.development]
+run = "pnpm --filter @workspace/aikivaviora run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/aikivaviora", "run", "build" ]
+publicDir = "artifacts/aikivaviora/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22203"
+BASE_PATH = "/"

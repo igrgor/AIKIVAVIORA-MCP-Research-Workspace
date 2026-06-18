@@ -1,0 +1,2 @@
+- [CoinGecko MCP protocol](coingecko-mcp-protocol.md) — needs initialize+session handshake; tool is `execute` with `async function run(client){}`; response double-wraps in `{result:{content:[{text:'{"result":[...]}'}]}}`.
+- [Tavily MCP protocol](tavily-mcp-protocol.md) — stateless Bearer token auth; tool name is `tavily_search`; no session needed.
